@@ -439,6 +439,9 @@ mapping:
           untouched:
             type: keyword
       date: { type: date }
+      is_accrual: { type: boolean }
+      archival_descriptions: { type: integer }
+      deaccessions: { type: integer }
       all:
         type: text
 
