@@ -145,7 +145,6 @@ class arElasticSearchAccession extends arElasticSearchModelBase
         $serialized['updatedAt'] = arElasticSearchPluginUtil::convertDate($data['updated_at']);
         $serialized['sourceCulture'] = $data['source_culture'];
         $serialized['i18n'] = self::serializeI18ns($id, ['QubitAccession']);
-        $serialized['isAccrual'] = self::isAccrual($id);
 
         $sql = 'SELECT o.id, o.source_culture, o.type_id FROM '.QubitOtherName::TABLE_NAME." o \r
             INNER JOIN ".QubitTerm::TABLE_NAME." t ON o.type_id=t.id \r
@@ -178,9 +177,28 @@ class arElasticSearchAccession extends arElasticSearchModelBase
             $serialized['creators'][] = $creators;
         }
 
+        $accrualTo = self::getAccrualTo($id);
+        if ($accrualTo) {
+            $serialized['accrualTo'] = $accrualTo;
+            $serialized['isAccrual'] = true;
+        } else {
+            $serialized['isAccrual'] = false;
+        }
+
         $descriptionIds = self::getArchivalDescriptionIds($id);
         if (count($descriptionIds) > 0) {
             $serialized['archivalDescriptions'] = $descriptionIds;
+            $serialized['hasArchivalDescriptions'] = true;
+        } else {
+            $serialized['hasArchivalDescriptions'] = false;
+        }
+
+        $deaccessionIds = self::getDeaccessionIds($id);
+        if (count($deaccessionIds) > 0) {
+            $serialized['deaccessions'] = $deaccessionIds;
+            $serialized['hasDeaccessions'] = true;
+        } else {
+            $serialized['hasDeaccessions'] = false;
         }
 
         $propertyTermMapping = [
@@ -215,8 +233,27 @@ class arElasticSearchAccession extends arElasticSearchModelBase
         return $ids;
     }
 
-    private static function isAccrual($accessionId)
+    private static function getAccrualTo($accessionId)
     {
-        return count(QubitRelation::getRelationsBySubjectId($accessionId, ['typeId' => QubitTerm::ACCRUAL_ID])) > 0;
+        $results = QubitRelation::getRelationsBySubjectId($accessionId, ['typeId' => QubitTerm::ACCRUAL_ID]);
+        if (0 == count($results)) {
+            return null;
+        }
+
+        return $results[0]->objectId;
+    }
+
+    private static function getDeaccessionIds($accessionId)
+    {
+        $ids = [];
+
+        $criteria = new Criteria();
+        $criteria->add(QubitDeaccession::ACCESSION_ID, $accessionId);
+
+        foreach (QubitDeaccession::get($criteria) as $item) {
+            $ids[] = $item->id;
+        }
+
+        return $ids;
     }
 }
